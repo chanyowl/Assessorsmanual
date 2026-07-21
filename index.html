@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>IMPACT NXT Assessor's Manual – Digital Edition</title>
+  <meta name="description" content="Digital flipbook edition of the IMPACT NXT Assessor's Manual – Competency Development and Training Needs Analysis for Technology Transfer Officers.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ================================================================
+       DESIGN TOKENS
+       ================================================================ */
+    :root {
+      --bg-deep:    #090d14;
+      --bg-primary: #0d1117;
+      --bg-raised:  #161b22;
+      --bg-surface: #21262d;
+      --glass:      rgba(22, 27, 34, 0.88);
+      --glass-border: rgba(255, 255, 255, 0.07);
+      --surface:       rgba(255, 255, 255, 0.05);
+      --surface-hover: rgba(255, 255, 255, 0.10);
+      --surface-active:rgba(255, 255, 255, 0.14);
+      --text:       #e6edf3;
+      --text-dim:   #8b949e;
+      --text-muted: #484f58;
+      --accent:     #d4a843;
+      --accent-dim: rgba(212, 168, 67, 0.25);
+      --danger:     #ff6b6b;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-deep: 0 12px 48px rgba(0,0,0,.55), 0 4px 16px rgba(0,0,0,.35);
+      --transition: cubic-bezier(.4, 0, .2, 1);
+    }
+
+    /* ================================================================
+       RESET & BASE
+       ================================================================ */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      background: var(--bg-deep);
+      color: var(--text);
+      user-select: none; -webkit-user-select: none;
+    }
+    body {
+      display: flex; flex-direction: column;
+      background:
+        radial-gradient(ellipse 1400px 900px at 50% -5%, #1a2740 0%, transparent 70%),
+        radial-gradient(ellipse 600px 400px at 80% 90%, rgba(212,168,67,.04) 0%, transparent 60%),
+        var(--bg-deep);
+    }
+
+    /* ================================================================
+       STAGE (book area)
+       ================================================================ */
+    #stage {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+      padding: 16px 64px 72px;
+    }
+    #stage.zoomedIn { overflow: auto; }
+
+    /* ================================================================
+       BOOK
+       ================================================================ */
+    #bookWrapper {
+      position: relative;
+      transform-origin: center center;
+      transition: transform .35s var(--transition);
+    }
+    /* book shadow on "table" */
+    #bookWrapper::after {
+      content: ''; position: absolute;
+      left: 6%; right: 6%; bottom: -18px; height: 36px;
+      background: radial-gradient(50% 100% at 50% 0%, rgba(0,0,0,.50) 0%, transparent 70%);
+      filter: blur(10px); pointer-events: none; z-index: -1;
+    }
+    #book { touch-action: none; }
+
+    /* page styling */
+    .fb-page { background: #fff; overflow: hidden; }
+    .fb-page img {
+      width: 100%; height: 100%; object-fit: fill; display: block;
+      user-select: none; -webkit-user-drag: none; pointer-events: none;
+    }
+    #book .stf__wrapper,
+    #book .stf__block { background: transparent !important; }
+
+    /* Smoother GPU-accelerated page flip rendering */
+    .stf__item {
+      will-change: transform, clip-path;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      transform: translateZ(0);
+    }
+
+    /* ================================================================
+       NAVIGATION ARROWS
+       ================================================================ */
+    .nav-arrow {
+      position: absolute; top: 50%;
+      transform: translateY(calc(-50% - 28px));
+      width: 46px; height: 78px;
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      background: var(--surface);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      color: var(--text); font-size: 26px;
+      z-index: 10;
+      display: flex; align-items: center; justify-content: center;
+      transition: all .22s var(--transition);
+      outline: none;
+    }
+    .nav-arrow:hover {
+      background: var(--surface-hover);
+      transform: translateY(calc(-50% - 28px)) scale(1.06);
+      box-shadow: 0 4px 20px rgba(0,0,0,.3);
+    }
+    .nav-arrow:active {
+      transform: translateY(calc(-50% - 28px)) scale(.96);
+      background: var(--surface-active);
+    }
+    .nav-arrow svg {
+      width: 22px; height: 22px; fill: none;
+      stroke: var(--text); stroke-width: 2.5;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
+    #btnPrev { left: 10px; }
+    #btnNext { right: 10px; }
+
+    /* ================================================================
+       DRAFT BADGE
+       ================================================================ */
+    #draftBadge {
+      position: fixed; top: 14px; right: 14px;
+      background: var(--glass);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-sm);
+      padding: 5px 14px;
+      font-size: 12.5px; font-weight: 600;
+      color: var(--text-dim); letter-spacing: .6px;
+      z-index: 20; text-transform: capitalize;
+    }
+
+    /* ================================================================
+       BOTTOM TOOLBAR
+       ================================================================ */
+    #toolbar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      height: 54px;
+      background: var(--glass);
+      backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+      border-top: 1px solid var(--glass-border);
+      display: flex; align-items: center;
+      padding: 0 20px; gap: 12px;
+      z-index: 30;
+    }
+    .tb-section {
+      display: flex; align-items: center; gap: 8px;
+      flex-shrink: 0;
+    }
+    .tb-spacer { flex: 1; min-width: 4px; }
+
+    /* page label */
+    #pageLabel {
+      font-size: 13.5px; font-weight: 500;
+      color: var(--text-dim); white-space: nowrap;
+      min-width: 64px; letter-spacing: .2px;
+    }
+
+    /* ----------------------------------------------------------------
+       RANGE SLIDERS  (shared)
+       ---------------------------------------------------------------- */
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none;
+      height: 4px; border-radius: 2px;
+      background: rgba(255,255,255,.12);
+      outline: none; cursor: pointer;
+      transition: background .2s;
+    }
+    input[type="range"]:hover { background: rgba(255,255,255,.18); }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 14px; height: 14px; border-radius: 50%;
+      background: var(--text);
+      box-shadow: 0 1px 5px rgba(0,0,0,.45);
+      cursor: pointer;
+      transition: transform .15s var(--transition), box-shadow .15s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.22);
+      box-shadow: 0 2px 8px rgba(0,0,0,.55);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 14px; height: 14px; border: none;
+      border-radius: 50%; background: var(--text); cursor: pointer;
+    }
+    #pageSlider  { width: 100px; }
+    #zoomSlider  { width: 90px; }
+
+    /* ----------------------------------------------------------------
+       TOOLBAR BUTTONS
+       ---------------------------------------------------------------- */
+    .tb-btn {
+      width: 34px; height: 34px;
+      border: none; border-radius: var(--radius-sm);
+      background: transparent; color: var(--text-dim);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all .18s var(--transition);
+      outline: none;
+    }
+    .tb-btn:hover  { background: var(--surface-hover); color: var(--text); }
+    .tb-btn:active { transform: scale(.90); background: var(--surface-active); }
+    .tb-btn svg {
+      width: 18px; height: 18px; fill: none;
+      stroke: currentColor; stroke-width: 2;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
+    .tb-btn.zoom-btn { width: 30px; height: 30px; border-radius: 6px; }
+    .tb-btn.zoom-btn svg { width: 16px; height: 16px; }
+
+    /* ================================================================
+       SEARCH PANEL
+       ================================================================ */
+    #searchPanel {
+      position: fixed; top: 0; right: -400px;
+      width: 370px; height: 100%;
+      background: rgba(13, 17, 23, .97);
+      backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px);
+      border-left: 1px solid var(--glass-border);
+      z-index: 40;
+      display: flex; flex-direction: column;
+      box-shadow: -6px 0 36px rgba(0,0,0,.5);
+      transition: right .38s var(--transition);
+    }
+    #searchPanel.open { right: 0; }
+
+    .sp-header {
+      padding: 14px 18px; border-bottom: 1px solid var(--glass-border);
+      display: flex; align-items: center; gap: 10px;
+    }
+    .sp-header h3 { font-size: 14px; font-weight: 600; flex: 1; letter-spacing: .3px; }
+
+    #searchInput {
+      margin: 14px 18px 0; padding: 10px 14px;
+      width: calc(100% - 36px);
+      background: rgba(255,255,255,.05);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: 'Inter', sans-serif; font-size: 13.5px;
+      outline: none; transition: border-color .25s;
+    }
+    #searchInput:focus { border-color: var(--accent); }
+    #searchInput::placeholder { color: var(--text-muted); }
+
+    #searchStatus {
+      font-size: 11.5px; color: var(--text-muted);
+      padding: 10px 18px 6px; letter-spacing: .2px;
+    }
+
+    #searchResults {
+      flex: 1; overflow-y: auto; padding: 0 12px 18px;
+    }
+    .sr-item {
+      padding: 10px 12px; border-radius: var(--radius-sm);
+      cursor: pointer; transition: background .18s; margin-bottom: 2px;
+    }
+    .sr-item:hover { background: var(--surface-hover); }
+    .sr-item .sr-page {
+      font-size: 11px; font-weight: 600; color: var(--accent); margin-bottom: 3px;
+    }
+    .sr-item .sr-text {
+      font-size: 12.5px; color: var(--text-dim); line-height: 1.55;
+    }
+    .sr-item .sr-text mark {
+      background: var(--accent-dim); color: var(--accent);
+      border-radius: 2px; padding: 0 2px;
+    }
+
+    /* ================================================================
+       HEADER
+       ================================================================ */
+    #appHeader {
+      height: 48px;
+      display: flex; align-items: center;
+      padding: 0 20px;
+      background: var(--glass);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--glass-border);
+      flex-shrink: 0; z-index: 20;
+    }
+    #appHeader .header-title {
+      font-size: 14.5px; font-weight: 600;
+      letter-spacing: .3px; color: var(--text);
+    }
+    #appHeader .header-title span {
+      color: var(--accent);
+    }
+
+    /* ================================================================
+       LOADING SCREEN
+       ================================================================ */
+    #splash {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: var(--bg-deep); z-index: 100;
+      transition: opacity .55s var(--transition);
+    }
+    #splash.bye { opacity: 0; pointer-events: none; }
+
+    .ld-ring {
+      width: 46px; height: 46px;
+      border: 3px solid rgba(255,255,255,.08);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .9s linear infinite;
+      margin-bottom: 22px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .ld-title {
+      font-size: 16px; font-weight: 600; letter-spacing: .3px;
+      margin-bottom: 6px;
+    }
+    .ld-sub {
+      font-size: 13px; color: var(--text-dim); margin-bottom: 4px;
+    }
+    .ld-detail {
+      font-size: 12px; color: var(--text-muted);
+    }
+    .ld-bar {
+      width: 220px; height: 3px;
+      background: rgba(255,255,255,.06);
+      border-radius: 2px; margin-top: 18px;
+      overflow: hidden;
+    }
+    .ld-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, var(--accent), #e8c46a);
+      border-radius: 2px;
+      transition: width .35s var(--transition);
+    }
+
+    /* ================================================================
+       TOAST
+       ================================================================ */
+    #toast {
+      position: fixed; bottom: 76px; left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--bg-surface);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-sm);
+      padding: 9px 20px;
+      font-size: 12.5px; color: var(--text);
+      opacity: 0; pointer-events: none; z-index: 50;
+      transition: all .28s var(--transition);
+      box-shadow: var(--shadow-deep);
+    }
+    #toast.show {
+      opacity: 1; transform: translateX(-50%) translateY(0);
+    }
+
+    /* ================================================================
+       CUSTOM SCROLLBAR
+       ================================================================ */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.22); }
+
+    /* ================================================================
+       RESPONSIVE
+       ================================================================ */
+    @media (max-width: 900px) {
+      #stage { padding: 12px 12px 68px; }
+      .nav-arrow { width: 36px; height: 60px; border-radius: 10px; }
+      .nav-arrow svg { width: 18px; height: 18px; }
+      #btnPrev { left: 4px; } #btnNext { right: 4px; }
+      #toolbar { padding: 0 10px; gap: 8px; }
+      #pageSlider { width: 60px; }
+      #zoomSlider { width: 50px; }
+      #searchPanel { width: 100%; right: -100%; }
+    }
+    @media (max-width: 520px) {
+      .nav-arrow { width: 28px; height: 48px; }
+      #stage { padding: 8px 6px 64px; }
+      #pageLabel { font-size: 12px; min-width: 48px; }
+      .zoom-section { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ===================== LOADING SCREEN ========================== -->
+<div id="splash">
+  <div class="ld-ring"></div>
+  <div class="ld-title">IMPACT NXT</div>
+  <div class="ld-sub">Assessor's Manual</div>
+  <div class="ld-detail" id="ldMsg">Initializing…</div>
+  <div class="ld-bar"><div class="ld-fill" id="ldFill"></div></div>
+</div>
+
+<!-- ===================== DRAFT BADGE ============================= -->
+<div id="draftBadge">Draft</div>
+
+<!-- ===================== HEADER =================================== -->
+<header id="appHeader">
+  <div class="header-title">IMPACT NXT <span>Assessor's Manual</span></div>
+</header>
+
+<!-- ===================== MAIN STAGE ============================== -->
+<div id="stage">
+  <button class="nav-arrow" id="btnPrev" title="Previous page (←)" aria-label="Previous page">
+    <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+  </button>
+
+  <div id="bookWrapper">
+    <div id="book"></div>
+  </div>
+
+  <button class="nav-arrow" id="btnNext" title="Next page (→)" aria-label="Next page">
+    <svg viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg>
+  </button>
+</div>
+
+<!-- ===================== BOTTOM TOOLBAR ========================== -->
+<div id="toolbar">
+  <!-- Page nav -->
+  <div class="tb-section">
+    <input type="range" id="pageSlider" min="0" max="1" value="0" step="1"
+           title="Navigate pages" aria-label="Page slider">
+  </div>
+  <span id="pageLabel">1 / 1</span>
+
+  <div class="tb-spacer"></div>
+
+  <!-- Zoom -->
+  <div class="tb-section zoom-section">
+    <button class="tb-btn zoom-btn" id="zoomOut" title="Zoom out" aria-label="Zoom out">
+      <svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </button>
+    <input type="range" id="zoomSlider" min="50" max="200" value="100" step="5"
+           title="Zoom level" aria-label="Zoom slider">
+    <button class="tb-btn zoom-btn" id="zoomIn" title="Zoom in" aria-label="Zoom in">
+      <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </button>
+  </div>
+
+  <div class="tb-spacer"></div>
+
+  <!-- Actions -->
+  <button class="tb-btn" id="btnSearch" title="Search (Ctrl+F)" aria-label="Search document">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+  </button>
+  <button class="tb-btn" id="btnShare" title="Share" aria-label="Share link">
+    <svg viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+  </button>
+</div>
+
+<!-- ===================== SEARCH PANEL ============================ -->
+<div id="searchPanel">
+  <div class="sp-header">
+    <h3>Search Document</h3>
+    <button class="tb-btn" id="btnCloseSearch" title="Close" aria-label="Close search">
+      <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <input type="text" id="searchInput" placeholder="Type to search…" autocomplete="off" spellcheck="false">
+  <div id="searchStatus"></div>
+  <div id="searchResults"></div>
+</div>
+
+<!-- ===================== TOAST ==================================== -->
+<div id="toast"></div>
+
+<!-- ===================== SCRIPTS ================================== -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+// =======================================================================
+//  IMPACT NXT – Digital Flipbook Viewer
+// =======================================================================
+(function () {
+  'use strict';
+
+  /* ---------- Config ---------- */
+  const PDF_FILE   = "IMPACT NXT Assessor's Manual v5.docx.pdf";
+  const SCALE      = 3;        // render resolution multiplier (high for retina)
+  const FLIP_MS    = 800;      // flip-animation duration (ms)
+
+  /* ---------- State ---------- */
+  let pf          = null;      // PageFlip instance
+  let total       = 0;         // total pages
+  let zoom        = 1;
+  let flipping    = false;
+  const images    = [];        // blob-URLs of rendered pages
+  const texts     = [];        // extracted text per page
+  let pgW = 0, pgH = 0;       // display dimensions (single page)
+
+  /* ---------- Shorthand ---------- */
+  const $ = id => document.getElementById(id);
+
+  /* ===================================================================
+     PDF RENDERING
+     =================================================================== */
+  async function renderPDF() {
+    msg('Loading PDF…'); fill(5);
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const pdf = await pdfjsLib.getDocument({ url: PDF_FILE, cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/', cMapPacked: true }).promise;
+    total = pdf.numPages;
+    msg(`Found ${total} pages – rendering…`); fill(12);
+
+    /* Compute display size from first page aspect ratio */
+    const p1   = await pdf.getPage(1);
+    const vp1  = p1.getViewport({ scale: 1 });
+    const ar   = vp1.height / vp1.width;
+
+    const stage = $('stage').getBoundingClientRect();
+    const maxH  = stage.height - 50;
+    const maxW  = (stage.width - 160) / 2;   // half-width for landscape spread
+
+    pgW = maxW;
+    pgH = pgW * ar;
+    if (pgH > maxH) { pgH = maxH; pgW = pgH / ar; }
+    pgW = Math.round(pgW);
+    pgH = Math.round(pgH);
+
+    /* Render each page */
+    for (let i = 1; i <= total; i++) {
+      const page = await pdf.getPage(i);
+      const vp   = page.getViewport({ scale: SCALE });
+      const cvs  = document.createElement('canvas');
+      cvs.width  = vp.width;
+      cvs.height = vp.height;
+      await page.render({ canvasContext: cvs.getContext('2d'), viewport: vp }).promise;
+
+      const url = await new Promise(r =>
+        cvs.toBlob(b => r(URL.createObjectURL(b)), 'image/png'));
+      images.push(url);
+
+      /* Text for search */
+      try {
+        const tc = await page.getTextContent();
+        texts.push(tc.items.map(t => t.str).join(' '));
+      } catch (_) { texts.push(''); }
+
+      fill(12 + (i / total) * 82);
+      msg(`Rendering page ${i} / ${total}…`);
+    }
+    fill(96);
+  }
+
+  /* ===================================================================
+     FLIPBOOK INIT  (StPageFlip loaded via CDN)
+     =================================================================== */
+  function loadJS(src) {
+    return new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = src; s.onload = ok; s.onerror = no;
+      document.head.appendChild(s);
+    });
+  }
+
+  function buildFlip() {
+    const el = $('book');
+
+    /* Create DOM elements for each page (HTML mode = crisp on retina) */
+    const pageEls = [];
+    for (const url of images) {
+      const div = document.createElement('div');
+      div.className = 'fb-page';
+      const img = document.createElement('img');
+      img.src = url;
+      img.loading = 'eager';
+      div.appendChild(img);
+      el.appendChild(div);
+      pageEls.push(div);
+    }
+
+    pf = new St.PageFlip(el, {
+      width:  pgW,
+      height: pgH,
+      size:   'fixed',
+      showCover:  true,
+      maxShadowOpacity: .65,
+      mobileScrollSupport: true,
+      flippingTime: FLIP_MS,
+      useMouseEvents: true,
+      swipeDistance: 30,
+      showPageCorners: false,
+      autoSize: false,
+      drawShadow: true,
+      startZIndex: 1,
+      startPage: 0,
+    });
+
+    /* HTML mode: uses native <img> elements → sharp on all DPIs */
+    pf.loadFromHTML(pageEls);
+
+    pf.on('flip', () => updateLabel());
+    pf.on('changeOrientation', () => updateLabel());
+
+    /* Smooth exit: clone the flipping page just before it vanishes */
+    pf.on('changeState', e => {
+      if (e.data === 'flipping' || e.data === 'user_fold') {
+        flipping = true;
+      }
+      if (e.data === 'read') {
+        flipping = false;
+        /* Find any .stf__item that still has clip-path (the flipping page
+           about to be hidden by StPageFlip's clear() on the next frame) */
+        const wrapper = $('bookWrapper');
+        el.querySelectorAll('.stf__item').forEach(item => {
+          const css = item.style.cssText;
+          if (item.style.display !== 'none' &&
+              (css.includes('clip-path') || css.includes('rotateY'))) {
+            const r = item.getBoundingClientRect();
+            if (r.width < 1) return;
+            const ghost = item.cloneNode(true);
+            ghost.style.cssText = `
+              position: fixed; left:${r.left}px; top:${r.top}px;
+              width:${r.width}px; height:${r.height}px;
+              pointer-events:none; z-index:2;
+              opacity:1; transition:opacity .2s ease-out;
+            `;
+            wrapper.appendChild(ghost);
+            requestAnimationFrame(() => {
+              ghost.style.opacity = '0';
+              ghost.addEventListener('transitionend', () => ghost.remove());
+              setTimeout(() => ghost.remove(), 300); // fallback
+            });
+          }
+        });
+      }
+    });
+
+    $('pageSlider').max = total - 1;
+    $('pageSlider').value = 0;
+    updateLabel();
+  }
+
+  /* ===================================================================
+     PAGE LABEL / NAV
+     =================================================================== */
+  function updateLabel() {
+    if (!pf) return;
+    const idx = pf.getCurrentPageIndex();
+    const ori = pf.getOrientation();
+    if (ori === 'landscape') {
+      const l = idx + 1, r = Math.min(idx + 2, total);
+      $('pageLabel').textContent = l === r ? `${l} / ${total}` : `${l}-${r} / ${total}`;
+    } else {
+      $('pageLabel').textContent = `${idx + 1} / ${total}`;
+    }
+    $('pageSlider').value = idx;
+  }
+
+  function next() { if (pf && !flipping) pf.flipNext(); }
+  function prev() { if (pf && !flipping) pf.flipPrev(); }
+
+  $('btnPrev').onclick = prev;
+  $('btnNext').onclick = next;
+  $('pageSlider').addEventListener('input', function () {
+    if (pf) pf.turnToPage(+this.value);
+  });
+
+  /* Keyboard */
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    switch (e.key) {
+      case 'ArrowRight': case 'PageDown': e.preventDefault(); next(); break;
+      case 'ArrowLeft':  case 'PageUp':   e.preventDefault(); prev(); break;
+      case 'Home': e.preventDefault(); pf && pf.turnToPage(0); break;
+      case 'End':  e.preventDefault(); pf && pf.turnToPage(total - 1); break;
+      case 'Escape':
+        if ($('searchPanel').classList.contains('open')) closeSearch();
+        break;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'f') { e.preventDefault(); openSearch(); }
+  });
+
+  /* ===================================================================
+     ZOOM
+     =================================================================== */
+  function setZoom(v) {
+    zoom = Math.max(.5, Math.min(2, v));
+    $('bookWrapper').style.transform = `scale(${zoom})`;
+    $('zoomSlider').value = Math.round(zoom * 100);
+    $('stage').classList.toggle('zoomedIn', zoom > 1.05);
+  }
+
+  $('zoomSlider').addEventListener('input', function () { setZoom(+this.value / 100); });
+  $('zoomIn').onclick  = () => setZoom(zoom + .1);
+  $('zoomOut').onclick = () => setZoom(zoom - .1);
+
+  $('stage').addEventListener('wheel', e => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      setZoom(zoom + (e.deltaY > 0 ? -.05 : .05));
+    }
+  }, { passive: false });
+
+  /* ===================================================================
+     SEARCH
+     =================================================================== */
+  function openSearch()  { $('searchPanel').classList.add('open');  setTimeout(() => $('searchInput').focus(), 360); }
+  function closeSearch() { $('searchPanel').classList.remove('open'); $('searchInput').value=''; $('searchResults').innerHTML=''; $('searchStatus').textContent=''; }
+
+  $('btnSearch').onclick      = () => { $('searchPanel').classList.contains('open') ? closeSearch() : openSearch(); };
+  $('btnCloseSearch').onclick = closeSearch;
+
+  let sTimer;
+  $('searchInput').addEventListener('input', () => {
+    clearTimeout(sTimer);
+    sTimer = setTimeout(doSearch, 220);
+  });
+
+  function doSearch() {
+    const q = $('searchInput').value.trim().toLowerCase();
+    const out = $('searchResults');
+    out.innerHTML = '';
+    if (q.length < 2) { $('searchStatus').textContent = ''; return; }
+
+    const hits = [];
+    const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re  = new RegExp(`(${esc(q)})`, 'gi');
+
+    for (let i = 0; i < texts.length; i++) {
+      const lo = texts[i].toLowerCase();
+      const ix = lo.indexOf(q);
+      if (ix === -1) continue;
+      let snip = texts[i].substring(Math.max(0, ix - 50), Math.min(texts[i].length, ix + q.length + 80));
+      if (ix > 50) snip = '…' + snip;
+      if (ix + q.length + 80 < texts[i].length) snip += '…';
+      hits.push({ pg: i, html: snip.replace(re, '<mark>$1</mark>') });
+    }
+
+    $('searchStatus').textContent = `${hits.length} result${hits.length !== 1 ? 's' : ''} found`;
+    for (const h of hits) {
+      const d = document.createElement('div');
+      d.className = 'sr-item';
+      d.innerHTML = `<div class="sr-page">Page ${h.pg + 1}</div><div class="sr-text">${h.html}</div>`;
+      d.onclick = () => { pf && pf.turnToPage(h.pg); closeSearch(); };
+      out.appendChild(d);
+    }
+  }
+
+  /* ===================================================================
+     SHARE
+     =================================================================== */
+  $('btnShare').onclick = async () => {
+    const data = { title: 'IMPACT NXT Assessor\'s Manual', text: 'Digital Edition', url: location.href };
+    try {
+      if (navigator.share) { await navigator.share(data); return; }
+    } catch (_) {}
+    try { await navigator.clipboard.writeText(location.href); toast('Link copied to clipboard'); }
+    catch (_) { toast('Could not share'); }
+  };
+
+  /* ===================================================================
+     TOAST
+     =================================================================== */
+  function toast(m) {
+    const t = $('toast'); t.textContent = m; t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2400);
+  }
+
+  /* ===================================================================
+     RESIZE
+     =================================================================== */
+  let rTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(rTimer);
+    rTimer = setTimeout(() => { if (pf) { pf.update(); updateLabel(); } }, 180);
+  });
+
+  /* ===================================================================
+     LOADING HELPERS
+     =================================================================== */
+  function msg(t) { $('ldMsg').textContent = t; }
+  function fill(p) { $('ldFill').style.width = p + '%'; }
+
+  /* ===================================================================
+     BOOT
+     =================================================================== */
+  async function boot() {
+    try {
+      msg('Loading page-flip engine…');
+      await loadJS('https://unpkg.com/page-flip@2.0.7/dist/js/page-flip.browser.js');
+
+      await renderPDF();
+
+      msg('Building flipbook…'); fill(98);
+      buildFlip();
+
+      fill(100);
+      setTimeout(() => {
+        $('splash').classList.add('bye');
+        setTimeout(() => $('splash').remove(), 550);
+      }, 350);
+
+    } catch (err) {
+      console.error(err);
+      msg('Error: ' + (err.message || err));
+      $('ldMsg').style.color = 'var(--danger)';
+    }
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
